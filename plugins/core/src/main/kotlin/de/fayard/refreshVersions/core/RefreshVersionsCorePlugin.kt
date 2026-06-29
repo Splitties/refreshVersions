@@ -6,6 +6,7 @@ import de.fayard.refreshVersions.core.internal.InternalRefreshVersionsApi
 import de.fayard.refreshVersions.core.internal.OutputFile
 import de.fayard.refreshVersions.core.internal.RefreshVersionsConfigHolder
 import de.fayard.refreshVersions.core.internal.VersionsCatalogs
+import de.fayard.refreshVersions.core.internal.skipConfigurationCache
 import de.fayard.refreshVersions.thisProjectVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -25,6 +26,7 @@ open class RefreshVersionsCorePlugin : Plugin<Project> {
             project.tasks.register<RefreshVersionsTask>(name = "refreshVersions") {
                 group = "refreshVersions"
                 description = "Search for new dependencies versions and update $versionsFileName"
+                skipConfigurationCache()
                 if (shouldUpdateVersionCatalogs) {
                     this.defaultVersionCatalog = VersionsCatalogs.getDefault(project)?.also {
                         this.defaultVersionCatalogFile = project.file(VersionsCatalogs.LIBS_VERSIONS_TOML)
@@ -50,6 +52,7 @@ open class RefreshVersionsCorePlugin : Plugin<Project> {
             project.tasks.register<RefreshVersionsCleanupTask>(name = "refreshVersionsCleanup") {
                 group = "refreshVersions"
                 description = "Cleanup versions availability comments"
+                skipConfigurationCache()
             }
         }
         cleanFilesFromPreviousVersions(project)
