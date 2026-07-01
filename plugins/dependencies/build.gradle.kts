@@ -1,3 +1,4 @@
+import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
@@ -109,6 +110,28 @@ val prePublishTest = testing.suites.create<JvmTestSuite>("prePublishTest") {
     }
 }
 
+// Gradle TestKit functional tests. They launch the Gradle version under test (9.x), which requires
+// Java 17+, whereas the rest of the module compiles and unit-tests against Java 8. So this suite is
+// pinned to a newer JDK for execution.
+@Suppress("UnstableApiUsage")
+val functionalTest = testing.suites.create<JvmTestSuite>("functionalTest") {
+    useJUnitJupiter()
+    dependencies {
+        implementation(project())
+    }
+    targets.configureEach {
+        testTask.configure {
+            javaLauncher = javaToolchains.launcherFor {
+                languageVersion = JavaLanguageVersion.of(21)
+            }
+        }
+    }
+}
+
+// Adds gradleTestKit() and the plugin-under-test classpath (for withPluginClasspath()) to the
+// functionalTest source set, while keeping them on the default test source set too.
+gradlePlugin.testSourceSets(sourceSets["test"], sourceSets["functionalTest"])
+
 kotlin {
     target.compilations.let {
         it.getByName("prePublishTest").associateWith(it.getByName("main"))
@@ -117,6 +140,7 @@ kotlin {
 
 tasks.check {
     dependsOn(prePublishTest)
+    dependsOn(functionalTest)
 }
 
 tasks.withType<AbstractPublishToMaven>().configureEach {
