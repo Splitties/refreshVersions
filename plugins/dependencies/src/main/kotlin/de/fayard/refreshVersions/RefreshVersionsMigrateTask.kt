@@ -227,7 +227,7 @@ internal fun withVersionPlaceholder(
             if (coordinate in dependencyMapping) {
                 line.replace(mavenCoordinateRegex, dependencyMapping[coordinate]!!)
             } else {
-                line.replace(mavenCoordinateRegex, "\$1:_\$2")
+                line.replace(mavenCoordinateWithVersionRegex, "\$1:_\$2")
             }
         }
         else -> null
@@ -253,6 +253,14 @@ private const val versionChars = "[a-zA-Z0-9_.{}$-]"
 @Language("RegExp")
 private val mavenCoordinateRegex =
     "(['\"]$mavenChars{4,}:$mavenChars{2,})(?:|:_|:$versionChars{3,})([\"'])".toRegex()
+
+/**
+ * Unlike [mavenCoordinateRegex], doesn't match version-less coordinates, whose version is
+ * usually provided by a platform (BoM) or dependency constraints, and must not be migrated.
+ */
+@Language("RegExp")
+private val mavenCoordinateWithVersionRegex =
+    "(['\"]$mavenChars{4,}:$mavenChars{2,})(?::_|:$versionChars{3,})([\"'])".toRegex()
 
 internal fun findFilesWithDependencyNotations(fromDir: File): List<File> {
     require(fromDir.isDirectory) { "Expected a directory, got ${fromDir.absolutePath}" }

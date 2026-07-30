@@ -71,6 +71,24 @@ class MigrationTest : StringSpec({
             }
     }
 
+    "Keep version-less maven coordinates untouched in build files" {
+        val lines = """
+            implementation("com.example:name")
+            api("com.fasterxml.jackson.module:jackson-module-kotlin")
+            testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+            implementation('com.example:name')
+            implementation 'com.example:name'
+            "com.example:name" -> useVersion(someVersion)
+        """.trimIndent().lines()
+        lines.forAll { line ->
+            withVersionPlaceholder(
+                line,
+                isBuildFile = true,
+                isInsidePluginsBlock = false
+            ) shouldBe line
+        }
+    }
+
     "Ignore lines that do not contain a maven coordinate" {
         val lines = """
             plugins {
