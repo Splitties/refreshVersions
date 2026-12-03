@@ -98,7 +98,9 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: |
+            8
+            21
       - name: "Setup Gradle"
         uses: gradle/actions/setup-gradle@v4
       - name: "Check plugins and publish them to MavenLocal"
@@ -121,7 +123,9 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: |
+            8
+            21
       - name: "Check for memory leaks"
         if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.check-for-memory-leaks == 'true' }}
         working-directory: sample-groovy
