@@ -157,3 +157,54 @@ Or if you prefer for dependencies with specific maven coordinates:
     ```
 
 You can also combine all of the above to match your particular needs!
+
+## Hide versions that were published too recently
+
+Malicious or broken releases are usually spotted and pulled within a few days.
+To only see versions that have been out for a while, set a minimum release age:
+
+=== "settings.gradle.kts"
+    ```kotlin
+    refreshVersions {
+        minimumReleaseAgeInDays = 7
+    }
+    ```
+=== "settings.gradle"
+    ```groovy
+    refreshVersions {
+        minimumReleaseAgeInDays = 7
+    }
+    ```
+
+Versions published fewer than that many days ago won't be added to `versions.properties`.
+They show up once they are old enough.
+See [Publication dates](#publication-dates) for where the date comes from.
+
+## Hide versions released before the one you use
+
+A higher version number isn't always a newer release.
+For example, if you use `1.9.5` from last month, an abandoned `2.0.0-beta01` from two years ago still has a higher version number.
+To only list versions that were published after the one you use:
+
+=== "settings.gradle.kts"
+    ```kotlin
+    refreshVersions {
+        hideVersionsReleasedBeforeCurrent = true
+    }
+    ```
+=== "settings.gradle"
+    ```groovy
+    refreshVersions {
+        hideVersionsReleasedBeforeCurrent = true
+    }
+    ```
+
+This works on its own or together with `minimumReleaseAgeInDays`.
+If the publication date of the version you use or of a candidate can't be determined, the candidate is still listed.
+
+## Publication dates
+
+Both options above read the publication date from the `Last-Modified` header of the version's POM file for Maven repositories, from the POM file's modification time for local `file:` repositories, and from the registry metadata for npm packages.
+If it can't be determined (for example, for Google Cloud Storage repositories, or for a repository that doesn't send that header), the version is still listed.
+
+Each version newer than the one in use costs one extra `HEAD` request per Maven repository, so the `refreshVersions` task can take a bit longer.

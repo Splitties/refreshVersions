@@ -7,13 +7,64 @@ import de.fayard.refreshVersions.core.internal.VersionCandidatesResultMode.Sorti
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import java.util.concurrent.TimeUnit
 
 internal suspend fun List<DependencyVersionsFetcher>.getVersionCandidates(
     currentVersion: Version,
-    resultMode: VersionCandidatesResultMode
+    resultMode: VersionCandidatesResultMode,
+    minimumReleaseAgeInDays: Int? = RefreshVersionsConfigHolder.minimumReleaseAgeInDays,
+    hideVersionsReleasedBeforeCurrent: Boolean = RefreshVersionsConfigHolder.hideVersionsReleasedBeforeCurrent,
+    nowMillis: Long = System.currentTimeMillis()
 ): Pair<List<Version>, List<DependencyVersionsFetcher.Result.Failure>> {
-    val results = getVersionCandidates(versionFilter = { it > currentVersion })
+    val fetchersAndResults = getVersionCandidates(versionFilter = { it > currentVersion })
+    val checkReleasedBeforeCurrent = hideVersionsReleasedBeforeCurrent && currentVersion.value.isNotEmpty()
+    val results = if (minimumReleaseAgeInDays == null && checkReleasedBeforeCurrent.not()) {
+        fetchersAndResults.map { (_, result) -> result }
+    } else {
+        fetchersAndResults.filterByPublicationTime(
+            notPublishedAfterMillis = minimumReleaseAgeInDays?.let {
+                nowMillis - TimeUnit.DAYS.toMillis(it.toLong())
+            },
+            notPublishedBeforeMillis = when {
+                checkReleasedBeforeCurrent -> fetchersAndResults.publicationTimestampMillisOf(currentVersion)
+                else -> null
+            }
+        )
+    }
     return results.sortWith(resultMode)
+}
+
+private suspend fun List<Pair<DependencyVersionsFetcher, DependencyVersionsFetcher.Result>>.publicationTimestampMillisOf(
+    version: Version
+): Long? = coroutineScope {
+    map { (fetcher, _) -> async { fetcher.attemptGettingPublicationTimestampMillis(version) } }
+        .awaitAll()
+        .firstNotNullOfOrNull { it }
+}
+
+/** Versions with an unknown publication time are kept. */
+private suspend fun List<Pair<DependencyVersionsFetcher, DependencyVersionsFetcher.Result>>.filterByPublicationTime(
+    notPublishedAfterMillis: Long?,
+    notPublishedBeforeMillis: Long?
+): List<DependencyVersionsFetcher.Result> = coroutineScope {
+    map { (fetcher, result) ->
+        async {
+            if (result !is DependencyVersionsFetcher.Result.Success) return@async result
+            if (notPublishedAfterMillis == null && notPublishedBeforeMillis == null) return@async result
+            val versionsWithPublicationTime = result.availableVersions.map { version ->
+                async { version to fetcher.attemptGettingPublicationTimestampMillis(version) }
+            }.awaitAll()
+            result.copy(
+                availableVersions = versionsWithPublicationTime.mapNotNull { (version, publishedAtMillis) ->
+                    version.takeIf {
+                        publishedAtMillis == null ||
+                            (notPublishedAfterMillis == null || publishedAtMillis <= notPublishedAfterMillis) &&
+                            (notPublishedBeforeMillis == null || publishedAtMillis >= notPublishedBeforeMillis)
+                    }
+                }
+            )
+        }
+    }.awaitAll()
 }
 
 internal fun List<DependencyVersionsFetcher.Result>.sortWith(
@@ -66,7 +117,7 @@ private fun List<Version>.filterLatestByStabilityLevel(): List<Version> {
 
 private suspend fun List<DependencyVersionsFetcher>.getVersionCandidates(
     versionFilter: ((Version) -> Boolean)? = null
-): List<DependencyVersionsFetcher.Result> {
+): List<Pair<DependencyVersionsFetcher, DependencyVersionsFetcher.Result>> {
 
     require(isNotEmpty()) { "Cannot get version candidates with an empty fetchers list." }
     val moduleId = first().moduleId
@@ -75,7 +126,7 @@ private suspend fun List<DependencyVersionsFetcher>.getVersionCandidates(
     return coroutineScope {
         map { fetcher ->
             async {
-                fetcher.attemptGettingAvailableVersions(versionFilter = versionFilter)
+                fetcher to fetcher.attemptGettingAvailableVersions(versionFilter = versionFilter)
             }
         }
     }.awaitAll().also { results ->
@@ -84,10 +135,10 @@ private suspend fun List<DependencyVersionsFetcher>.getVersionCandidates(
             appendLine("Searched the following repositories:")
             this@getVersionCandidates.forEach { appendLine("- ${it.repoUrlOrKey}") }
         })
-    }.distinctBy {
-        when (it) {
-            is DependencyVersionsFetcher.Result.Success -> it.availableVersions
-            else -> it
+    }.distinctBy { (_, result) ->
+        when (result) {
+            is DependencyVersionsFetcher.Result.Success -> result.availableVersions
+            else -> result
         }
     }
 }

@@ -46,6 +46,7 @@ internal class NpmDependencyVersionsFetcherHttp(
             is Xor.Second -> return failure(result.value)
         }
 
+        publicationTimes = metadata.time
         val allVersions = runCatching {
             parseVersionsFromNpmMetaData(metadata)
         }.getOrElse { return failure(FailureCause.ParsingIssue(it)) }
@@ -57,6 +58,14 @@ internal class NpmDependencyVersionsFetcherHttp(
                 allVersions.filter(versionFilter)
             }
         )
+    }
+
+    @Volatile
+    private var publicationTimes: Map<String, String>? = null
+
+    override suspend fun attemptGettingPublicationTimestampMillis(version: Version): Long? {
+        val timestamp = publicationTimes?.get(version.value) ?: return null
+        return runCatching { Instant.parse(timestamp).toEpochMilli() }.getOrNull()
     }
 
     private suspend fun attemptGettingNpmMetadata(): Xor<NpmMetadata?, FailureCause> = runCatching {

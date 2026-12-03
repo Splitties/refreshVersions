@@ -1,6 +1,7 @@
 package de.fayard.refreshVersions.core.internal
 
 import de.fayard.refreshVersions.core.ModuleId
+import de.fayard.refreshVersions.core.Version
 import de.fayard.refreshVersions.core.extensions.okhttp.await
 import de.fayard.refreshVersions.core.internal.xor.Xor
 import okhttp3.OkHttpClient
@@ -13,7 +14,7 @@ internal class MavenDependencyVersionsFetcherHttp(
     private val httpClient: OkHttpClient,
     moduleId: ModuleId.Maven,
     val repoUrl: String,
-    repoAuthorization: String?
+    private val repoAuthorization: String?
 ) : MavenDependencyVersionsFetcher(
     moduleId = moduleId,
     repoUrl = repoUrl
@@ -63,4 +64,18 @@ internal class MavenDependencyVersionsFetcherHttp(
     }.getOrElse {
         Xor.Second(FailureCause.CommunicationIssue.NetworkIssue(it as? IOException ?: IOException(it)))
     }
+
+    override suspend fun attemptGettingPublicationTimestampMillis(version: Version): Long? = runCatching {
+        val group = moduleId.group!!.replace('.', '/')
+        val name = moduleId.name
+        val pomUrl = "$repoUrl$group/$name/${version.value}/$name-${version.value}.pom"
+        val headRequest = Request.Builder().apply {
+            url(pomUrl)
+            head()
+            repoAuthorization?.let { header(name = "Authorization", value = it) }
+        }.build()
+        httpClient.newCall(headRequest).await().use { response ->
+            if (response.isSuccessful) response.headers.getDate("Last-Modified")?.time else null
+        }
+    }.getOrNull()
 }

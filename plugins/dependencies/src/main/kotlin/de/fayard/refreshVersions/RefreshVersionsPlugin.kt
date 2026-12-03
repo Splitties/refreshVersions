@@ -136,7 +136,9 @@ open class RefreshVersionsPlugin : Plugin<Any> {
                 getDependenciesMapping = ::getArtifactNameToConstantMapping,
                 getRemovedDependenciesVersionsKeys = ::getRemovedDependenciesVersionsKeys,
                 getRemovedDependencyNotationsReplacementInfo = ::getRemovedDependencyNotationsReplacementInfo,
-                versionRejectionFilter = extension.versionRejectionFilter
+                versionRejectionFilter = extension.versionRejectionFilter,
+                minimumReleaseAgeInDays = extension.minimumReleaseAgeInDays,
+                hideVersionsReleasedBeforeCurrent = extension.hideVersionsReleasedBeforeCurrent
             )
             if (extension.isBuildSrcLibsEnabled) gradle.beforeProject {
                 if (project != project.rootProject) return@beforeProject
