@@ -13,30 +13,54 @@ internal suspend fun List<DependencyVersionsFetcher>.getVersionCandidates(
     currentVersion: Version,
     resultMode: VersionCandidatesResultMode,
     minimumReleaseAgeInDays: Int? = RefreshVersionsConfigHolder.minimumReleaseAgeInDays,
+    hideVersionsReleasedBeforeCurrent: Boolean = RefreshVersionsConfigHolder.hideVersionsReleasedBeforeCurrent,
     nowMillis: Long = System.currentTimeMillis()
 ): Pair<List<Version>, List<DependencyVersionsFetcher.Result.Failure>> {
-    val results = getVersionCandidates(versionFilter = { it > currentVersion }).let { results ->
-        if (minimumReleaseAgeInDays == null) results.map { (_, result) -> result }
-        else results.withoutVersionsPublishedAfter(
-            cutoffMillis = nowMillis - TimeUnit.DAYS.toMillis(minimumReleaseAgeInDays.toLong())
+    val fetchersAndResults = getVersionCandidates(versionFilter = { it > currentVersion })
+    val checkReleasedBeforeCurrent = hideVersionsReleasedBeforeCurrent && currentVersion.value.isNotEmpty()
+    val results = if (minimumReleaseAgeInDays == null && checkReleasedBeforeCurrent.not()) {
+        fetchersAndResults.map { (_, result) -> result }
+    } else {
+        fetchersAndResults.filterByPublicationTime(
+            notPublishedAfterMillis = minimumReleaseAgeInDays?.let {
+                nowMillis - TimeUnit.DAYS.toMillis(it.toLong())
+            },
+            notPublishedBeforeMillis = when {
+                checkReleasedBeforeCurrent -> fetchersAndResults.publicationTimestampMillisOf(currentVersion)
+                else -> null
+            }
         )
     }
     return results.sortWith(resultMode)
 }
 
+private suspend fun List<Pair<DependencyVersionsFetcher, DependencyVersionsFetcher.Result>>.publicationTimestampMillisOf(
+    version: Version
+): Long? = coroutineScope {
+    map { (fetcher, _) -> async { fetcher.attemptGettingPublicationTimestampMillis(version) } }
+        .awaitAll()
+        .firstNotNullOfOrNull { it }
+}
+
 /** Versions with an unknown publication time are kept. */
-private suspend fun List<Pair<DependencyVersionsFetcher, DependencyVersionsFetcher.Result>>.withoutVersionsPublishedAfter(
-    cutoffMillis: Long
+private suspend fun List<Pair<DependencyVersionsFetcher, DependencyVersionsFetcher.Result>>.filterByPublicationTime(
+    notPublishedAfterMillis: Long?,
+    notPublishedBeforeMillis: Long?
 ): List<DependencyVersionsFetcher.Result> = coroutineScope {
     map { (fetcher, result) ->
         async {
             if (result !is DependencyVersionsFetcher.Result.Success) return@async result
+            if (notPublishedAfterMillis == null && notPublishedBeforeMillis == null) return@async result
             val versionsWithPublicationTime = result.availableVersions.map { version ->
                 async { version to fetcher.attemptGettingPublicationTimestampMillis(version) }
             }.awaitAll()
             result.copy(
                 availableVersions = versionsWithPublicationTime.mapNotNull { (version, publishedAtMillis) ->
-                    version.takeIf { publishedAtMillis == null || publishedAtMillis <= cutoffMillis }
+                    version.takeIf {
+                        publishedAtMillis == null ||
+                            (notPublishedAfterMillis == null || publishedAtMillis <= notPublishedAfterMillis) &&
+                            (notPublishedBeforeMillis == null || publishedAtMillis >= notPublishedBeforeMillis)
+                    }
                 }
             )
         }

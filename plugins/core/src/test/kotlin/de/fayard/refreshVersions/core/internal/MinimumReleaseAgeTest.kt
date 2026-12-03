@@ -101,6 +101,92 @@ class MinimumReleaseAgeTest {
     }
 
     @Test
+    fun `Versions released before the current one are hidden`() = runBlocking {
+        val fetcher = FakeFetcher(
+            moduleId = moduleId,
+            repoKey = "repo",
+            publicationTimes = mapOf(
+                "1.0.0" to daysAgo(100),
+                "2.0.0" to daysAgo(50),
+                "2.0.1" to daysAgo(40),
+                "1.0.1" to daysAgo(30),
+                "1.0.2" to null,
+                "2.1.0" to daysAgo(1),
+            )
+        )
+        val (versions, _) = listOf(fetcher).getVersionCandidates(
+            currentVersion = Version("2.0.1"),
+            resultMode = resultMode,
+            minimumReleaseAgeInDays = null,
+            hideVersionsReleasedBeforeCurrent = true,
+            nowMillis = nowMillis
+        )
+        assertEquals(listOf("2.1.0"), versions.map { it.value })
+    }
+
+    @Test
+    fun `Released before current and minimum release age combine`() = runBlocking {
+        val fetcher = FakeFetcher(
+            moduleId = moduleId,
+            repoKey = "repo",
+            publicationTimes = mapOf(
+                "1.0.0" to daysAgo(30),
+                "1.0.1" to daysAgo(20),
+                "1.1.0" to daysAgo(60),
+                "1.2.0" to daysAgo(10),
+                "1.3.0" to daysAgo(2),
+            )
+        )
+        val (versions, _) = listOf(fetcher).getVersionCandidates(
+            currentVersion = Version("1.0.0"),
+            resultMode = resultMode,
+            minimumReleaseAgeInDays = 7,
+            hideVersionsReleasedBeforeCurrent = true,
+            nowMillis = nowMillis
+        )
+        assertEquals(listOf("1.0.1", "1.2.0"), versions.map { it.value })
+    }
+
+    @Test
+    fun `Nothing is hidden as released before current when the current release date is unknown`() = runBlocking {
+        val fetcher = FakeFetcher(
+            moduleId = moduleId,
+            repoKey = "repo",
+            publicationTimes = mapOf("1.0.0" to null, "1.1.0" to daysAgo(300), "1.2.0" to daysAgo(1))
+        )
+        val (versions, _) = listOf(fetcher).getVersionCandidates(
+            currentVersion = Version("1.0.0"),
+            resultMode = resultMode,
+            minimumReleaseAgeInDays = null,
+            hideVersionsReleasedBeforeCurrent = true,
+            nowMillis = nowMillis
+        )
+        assertEquals(listOf("1.1.0", "1.2.0"), versions.map { it.value })
+    }
+
+    @Test
+    fun `Current release date is taken from any repository that knows it`() = runBlocking {
+        val withoutDates = FakeFetcher(
+            moduleId = moduleId,
+            repoKey = "mirror",
+            publicationTimes = mapOf("1.0.0" to null, "1.1.0" to daysAgo(200))
+        )
+        val withDates = FakeFetcher(
+            moduleId = moduleId,
+            repoKey = "repo",
+            publicationTimes = mapOf("1.0.0" to daysAgo(100), "1.2.0" to daysAgo(150), "1.3.0" to daysAgo(10))
+        )
+        val (versions, _) = listOf(withoutDates, withDates).getVersionCandidates(
+            currentVersion = Version("1.0.0"),
+            resultMode = resultMode,
+            minimumReleaseAgeInDays = null,
+            hideVersionsReleasedBeforeCurrent = true,
+            nowMillis = nowMillis
+        )
+        assertEquals(listOf("1.3.0"), versions.map { it.value })
+    }
+
+    @Test
     fun `Maven HTTP repositories report the POM Last-Modified date`() = runBlocking {
         val requests = mutableListOf<okhttp3.Request>()
         val httpClient = OkHttpClient.Builder().addInterceptor { chain ->

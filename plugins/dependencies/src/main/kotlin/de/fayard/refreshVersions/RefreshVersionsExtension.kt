@@ -21,6 +21,9 @@ open class RefreshVersionsExtension {
             field = value
         }
 
+    /** Hides versions published before the version in use; versions with an unknown publication date stay listed. */
+    var hideVersionsReleasedBeforeCurrent: Boolean = false
+
     @Incubating
     fun enableBuildSrcLibs() {
         isBuildSrcLibsEnabled = true

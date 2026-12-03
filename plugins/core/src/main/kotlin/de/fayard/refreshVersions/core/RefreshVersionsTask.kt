@@ -150,6 +150,9 @@ open class RefreshVersionsTask : DefaultTask() {
         RefreshVersionsConfigHolder.minimumReleaseAgeInDays?.let { days ->
             logger.warn("NOTE: Versions published less than $days days ago are hidden (minimumReleaseAgeInDays). See the settings.gradle.kts file.")
         }
+        if (RefreshVersionsConfigHolder.hideVersionsReleasedBeforeCurrent) {
+            logger.warn("NOTE: Versions published before the current one are hidden (hideVersionsReleasedBeforeCurrent). See the settings.gradle.kts file.")
+        }
     }
 
     private fun warnAboutGradleUpdateAvailableIfAny(gradleUpdates: List<Version>) {

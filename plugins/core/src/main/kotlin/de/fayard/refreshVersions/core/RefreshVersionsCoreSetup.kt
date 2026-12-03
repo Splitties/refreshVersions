@@ -55,7 +55,8 @@ fun Settings.bootstrapRefreshVersionsCore(
     getRemovedDependenciesVersionsKeys: () -> Map<ModuleId.Maven, String> = { emptyMap() },
     getRemovedDependencyNotationsReplacementInfo: (() -> RemovedDependencyNotationsReplacementInfo)? = null,
     versionRejectionFilter: (DependencySelection.() -> Boolean)? = null,
-    minimumReleaseAgeInDays: Int? = null
+    minimumReleaseAgeInDays: Int? = null,
+    hideVersionsReleasedBeforeCurrent: Boolean = false
 ) {
     null.checkGradleVersionIsSupported()
     require(settings.isBuildSrc.not()) {
@@ -79,7 +80,8 @@ fun Settings.bootstrapRefreshVersionsCore(
         getRemovedDependenciesVersionsKeys = getRemovedDependenciesVersionsKeys,
         versionsPropertiesFile = versionsPropertiesFile,
         versionRejectionFilter = versionRejectionFilter,
-        minimumReleaseAgeInDays = minimumReleaseAgeInDays
+        minimumReleaseAgeInDays = minimumReleaseAgeInDays,
+        hideVersionsReleasedBeforeCurrent = hideVersionsReleasedBeforeCurrent
     )
     val versionsPropertiesModel = RefreshVersionsConfigHolder.readVersionsPropertiesModel()
     getRemovedDependencyNotationsReplacementInfo?.let {
