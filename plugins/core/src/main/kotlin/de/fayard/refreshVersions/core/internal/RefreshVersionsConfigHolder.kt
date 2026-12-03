@@ -24,6 +24,8 @@ object RefreshVersionsConfigHolder {
 
     var versionRejectionFilter: (DependencySelection.() -> Boolean)? by resettableDelegates.NullableDelegate()
 
+    var minimumReleaseAgeInDays: Int? by resettableDelegates.NullableDelegate()
+
     private val versionKeyReaderDelegate = resettableDelegates.LateInit<ArtifactVersionKeyReader>()
 
     var versionKeyReader: ArtifactVersionKeyReader by versionKeyReaderDelegate
@@ -83,7 +85,8 @@ object RefreshVersionsConfigHolder {
         artifactVersionKeyRules: List<String>,
         getRemovedDependenciesVersionsKeys: () -> Map<ModuleId.Maven, String>,
         versionsPropertiesFile: File,
-        versionRejectionFilter: (DependencySelection.() -> Boolean)?
+        versionRejectionFilter: (DependencySelection.() -> Boolean)?,
+        minimumReleaseAgeInDays: Int?
     ) {
         require(settings.isBuildSrc.not())
         resettableDelegates.reset()
@@ -93,6 +96,7 @@ object RefreshVersionsConfigHolder {
             it.createNewFile() // Creates the file if it doesn't exist yet
         }
         this.versionRejectionFilter = versionRejectionFilter
+        this.minimumReleaseAgeInDays = minimumReleaseAgeInDays
         this.artifactVersionKeyRules = artifactVersionKeyRules
         versionKeyReader = ArtifactVersionKeyReader.fromRules(
             filesContent = artifactVersionKeyRules,

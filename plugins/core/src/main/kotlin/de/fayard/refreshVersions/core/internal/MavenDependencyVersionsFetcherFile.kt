@@ -1,6 +1,7 @@
 package de.fayard.refreshVersions.core.internal
 
 import de.fayard.refreshVersions.core.ModuleId
+import de.fayard.refreshVersions.core.Version
 import de.fayard.refreshVersions.core.internal.xor.Xor
 import java.io.File
 import java.io.FileNotFoundException
@@ -35,5 +36,13 @@ internal class MavenDependencyVersionsFetcherFile(
         } catch (e: FileNotFoundException) {
             Xor.First(null)
         }
+    }
+
+    override suspend fun attemptGettingPublicationTimestampMillis(version: Version): Long? {
+        val pom = repoDir.resolve(
+            "${moduleId.group!!.replace('.', '/')}/${moduleId.name}/${version.value}/${moduleId.name}-${version.value}.pom"
+        )
+        // File.lastModified() returns 0 when the file doesn't exist.
+        return pom.lastModified().takeIf { it > 0L }
     }
 }

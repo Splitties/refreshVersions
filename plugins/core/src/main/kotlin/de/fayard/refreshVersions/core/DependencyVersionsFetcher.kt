@@ -13,6 +13,9 @@ abstract class DependencyVersionsFetcher protected constructor(
 
     abstract suspend fun attemptGettingAvailableVersions(versionFilter: ((Version) -> Boolean)?): Result
 
+    /** Epoch millis when [version] was published, or `null` if unknown; only called when a minimum release age is set. */
+    open suspend fun attemptGettingPublicationTimestampMillis(version: Version): Long? = null
+
     protected fun failure(cause: FailureCause): Result.Failure = Result.Failure(
         repoUrlOrKey = repoUrlOrKey,
         cause = cause

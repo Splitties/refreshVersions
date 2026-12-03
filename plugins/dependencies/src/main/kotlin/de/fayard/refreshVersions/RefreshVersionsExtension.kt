@@ -14,6 +14,13 @@ open class RefreshVersionsExtension {
     internal var isBuildSrcLibsEnabled = false
     internal var versionRejectionFilter: (DependencySelection.() -> Boolean)? = null
 
+    /** Hides versions published fewer than this many days ago; versions with an unknown publication date stay listed. */
+    var minimumReleaseAgeInDays: Int? = null
+        set(value) {
+            require(value == null || value >= 0) { "minimumReleaseAgeInDays must not be negative, but was $value" }
+            field = value
+        }
+
     @Incubating
     fun enableBuildSrcLibs() {
         isBuildSrcLibsEnabled = true
